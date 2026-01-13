@@ -1,3 +1,17 @@
 #!/bin/bash
-notify-send "still under construction"
-zenity --text-info --title="Background Reading" --html --url="https://developer.gnome.org"
+#
+# Quick plot
+#
+
+readarray -t <<<${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS}
+
+# Get script dir
+SCRIPT_DIR=$(dirname "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )")
+
+# Run python script
+# We don't specify output, so it shows the plot.
+python3 "${SCRIPT_DIR}/lib/neuronautilus_plot.py" "${MAPFILE[0]}"
+
+if [ $? -ne 0 ]; then
+    notify-send "Plot error"
+fi

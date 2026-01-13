@@ -6,7 +6,6 @@
 readarray -t <<<${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS}
 path="$(dirname "${MAPFILE[0]}")"
 file=$(basename "${MAPFILE[0]}")
-hd=$(fslhd ${MAPFILE[0]})
 if [[ $file == *.nii ]]
 then
     outname="${file/.nii/"_resampled.nii"}"
@@ -14,8 +13,8 @@ else
     outname="${file/.nii.gz/"_resampled.nii.gz"}"
 fi
 
-fdim=$(sed "5q;d" <<< $hd)
-fdim=$(echo "${fdim: -1}")
+# Get header info using python/nibabel
+read fdim d1 d2 d3 p1 p2 p3 <<< $(python3 -c "import nibabel as nib; h=nib.load('${MAPFILE[0]}').header; print(h['dim'][0], h['dim'][1], h['dim'][2], h['dim'][3], h['pixdim'][1], h['pixdim'][2], h['pixdim'][3])")
 
 #defaults
 SoS=1
@@ -23,10 +22,8 @@ interpol=0
 pt=6
 
 info="Filename: ${file}\n \
-$(sed "6q;d" <<< $hd) | $(sed "19q;d" <<< $hd)\n\
-$(sed "7q;d" <<< $hd) | $(sed "20q;d" <<< $hd)\n\
-$(sed "8q;d" <<< $hd) | $(sed "21q;d" <<< $hd)\n\
-$(sed "9q;d" <<< $hd) | $(sed "22q;d" <<< $hd)\n"
+Dim: ${d1} x ${d2} x ${d3} (${fdim}D)\n\
+Pix: ${p1} x ${p2} x ${p3}\n"
 
 inp=$(zenity \
 	--forms \
@@ -45,18 +42,16 @@ readarray -d "|" -t < <(printf '%s' "$inp")
 if [ -n "${MAPFILE[0]}" ]; then x=${MAPFILE[0]}; fi
 if [ -n "${MAPFILE[1]}" ]; then y=${MAPFILE[1]}; fi
 if [ -n "${MAPFILE[2]}" ]; then z=${MAPFILE[2]}; fi
-if [ "${MAPFILE[3]}" = "spacing" ]; then SoS=0}; fi
+if [ "${MAPFILE[3]}" = "spacing" ]; then SoS=0; fi
 if [ "${MAPFILE[4]}" = "nn" ]; then interpol=1; fi
 if [ "${MAPFILE[4]}" = "spline" ]; then interpol=4; fi
 if [ "${MAPFILE[5]}" = "integer" ]; then pt=4; fi
 
-ResampleImage $fdims $path/$file $path/$outname ${x}x${y}x${z} $SoS $interpol $pt
+# Using fdim obtained from header
+ResampleImage $fdim $path/$file $path/$outname ${x}x${y}x${z} $SoS $interpol $pt
 
 if test -f "${outname}"; then
     notify-send "Done: $outname"
 else
     notify-send "Resample error"
 fi
-
-
-
