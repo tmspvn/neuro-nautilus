@@ -16,10 +16,8 @@ else
     outname="${file/.nii.gz/.gif}"
 fi
 
-# Build input list from selected files & remove the last empty element
+# Remove the last empty element
 unset MAPFILE[-1]
-printf -v imgs "'%s'," "${MAPFILE[@]}"
-imgs="[$imgs]"
 
 ### Set default settings
 v="sagittal"
@@ -87,42 +85,30 @@ notify-send "Generating gif."
 SCRIPT_DIR=$(dirname "$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )")
 
 # Run the Python script to generate the GIF and capture any error output
-py_script=$(python3 -c "
-import sys
-sys.path.append('${SCRIPT_DIR}/lib')
-from neuronautilus_mkgif import mkgif
-
-try:
-    mkgif(
-        ${imgs},
-        path='${path}/${outname}',
-        view='${v}',
-        slice4d=${s4d},
-        rotate=${r},
-        rotaxes=${ra},
-        flip=${f},
-        rewind=${rw},
-        winsorize=${w},
-        timebar=${t},
-        crosshair=${c},
-        scale=${sc},
-        crop=${crop},
-        vol_wise_norm=${vwn},
-        fps=${fps},
-        concat_along=${concat},
-        cmap='${cmap}'
-    )
-    sys.exit(0)
-except Exception as e:
-    print(f'Error: {e}', file=sys.stderr)
-    sys.exit(1)
-" 2>&1)
+py_script=$(python3 "${SCRIPT_DIR}/lib/neuronautilus_mkgif.py" \
+    "${MAPFILE[@]}" \
+    -o "${path}/${outname}" \
+    --view "${v}" \
+    --slice4d "${s4d}" \
+    --rotate "${r}" \
+    --rotaxes "${ra}" \
+    --flip "${f}" \
+    --rewind "${rw}" \
+    --winsorize "${w}" \
+    --timebar "${t}" \
+    --crosshair "${c}" \
+    --scale "${sc}" \
+    --cmap "${cmap}" \
+    --crop "${crop}" \
+    --vol_wise_norm "${vwn}" \
+    --fps "${fps}" \
+    --concat_along "${concat}" \
+    2>&1)
 
 # Check if the output GIF was created; if not, show the error in xterm
 if test -f "${path}/${outname}"; then
     notify-send "Done: ${outname}"
 else
-    if [ $? -ne 0 ]; then
-        xterm -hold -e "bash -c 'echo Error occurred:; echo \"${py_script}\"'"
-    fi
+    # Display error in xterm
+    xterm -hold -e "bash -c 'echo Error occurred:; echo \"${py_script}\"'"
 fi
